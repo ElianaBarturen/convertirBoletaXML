@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Convertidor XML a Ticket PDF - 80mm</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #3498db);
+            color: white;
+            text-align: center;
+            padding: 30px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: repeating-linear-gradient(
+                45deg,
+                transparent,
+                transparent 10px,
+                rgba(255,255,255,0.03) 10px,
+                rgba(255,255,255,0.03) 20px
+            );
+            animation: headerPattern 20s linear infinite;
+        }
+
+        @keyframes headerPattern {
+            0% { transform: translateX(-50px) translateY(-50px); }
+            100% { transform: translateX(0px) translateY(0px); }
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            position: relative;
+            z-index: 2;
+        }
+
+        .main-content {
+            padding: 40px;
+        }
+
+        .upload-section {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .upload-area {
+            border: 3px dashed #3498db;
+            border-radius: 15px;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #f8f9ff, #e8f2ff);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area:hover {
+            border-color: #2980b9;
+            background: linear-gradient(135deg, #e8f2ff, #d4edff);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(52, 152, 219, 0.2);
+        }
+
+        .upload-area.dragover {
+            border-color: #27ae60;
+            background: linear-gradient(135deg, #e8f8f0, #d4f4dd);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            color: #3498db;
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+        }
+
+        .btn-success:hover {
+            box-shadow: 0 8px 25px rgba(46, 204, 113, 0.4);
+        }
+
+        .preview-section {
+            margin-top: 40px;
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .ticket-preview {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            width: 300px;
+            margin: 20px auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .ticket-header {
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .ticket-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            border-bottom: 1px dotted #ccc;
+            padding-bottom: 2px;
+        }
+
+        .ticket-total {
+            border-top: 2px solid #000;
+            padding-top: 10px;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .status-message {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+            font-weight: 600;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .status-success {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+            color: #155724;
+            border-left: 5px solid #28a745;
+        }
+
+        .status-error {
+            background: linear-gradient(135deg, #f8d7da, #f1b4b7);
+            color: #721c24;
+            border-left: 5px solid #dc3545;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .ticket-preview {
+                width: 100%;
+                max-width: 280px;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+
+        .loading {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 Convertidor XML a Ticket</h1>
+            <p>Convierte tus boletas electrónicas XML a PDF para impresoras de 80mm</p>
+        </div>
+
+        <div class="main-content">
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <h3>Selecciona tu archivo XML</h3>
+                    <p>Arrastra y suelta tu archivo aquí o haz clic para seleccionar</p>
+                    <input type="file" id="fileInput" class="file-input" accept=".xml" />
+                    <button class="btn" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
+                        📂 Seleccionar Archivo
+                    </button>
+                </div>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-left: 15px;">Procesando archivo...</p>
+            </div>
+
+            <div id="statusMessage"></div>
+
+            <div class="preview-section" id="previewSection">
+                <h3 style="text-align: center; margin-bottom: 20px; color: #2c3e50;">Vista Previa del Ticket</h3>
+                <div class="ticket-preview" id="ticketPreview"></div>
+                
+                <div class="controls">
+                    <button class="btn btn-success" onclick="generatePDF()">
+                        📄 Generar PDF
+                    </button>
+                    <button class="btn" onclick="printTicket()">
+                        🖨️ Imprimir Directo
+                    </button>
+                    <button class="btn" onclick="resetApp()">
+                        🔄 Nuevo Archivo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let xmlData = null;
+        let parsedData = null;
+
+        // Configurar eventos de drag and drop
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        uploadArea.addEventListener('click', (e) => {
+            // Solo abrir el selector si no se hizo clic en el botón
+            if (!e.target.classList.contains('btn')) {
+                fileInput.click();
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function showStatus(message, type = 'success') {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.innerHTML = `<div class="status-message status-${type}">${message}</div>`;
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+
+        function showLoading(show = true) {
+            document.getElementById('loading').style.display = show ? 'flex' : 'none';
+        }
+
+        function handleFile(file) {
+            if (!file.name.toLowerCase().endsWith('.xml')) {
+                showStatus('Por favor selecciona un archivo XML válido.', 'error');
+                return;
+            }
+
+            showLoading(true);
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    xmlData = e.target.result;
+                    parseXML(xmlData);
+                    showLoading(false);
+                    showStatus('Archivo XML procesado correctamente.', 'success');
+                } catch (error) {
+                    showLoading(false);
+                    showStatus('Error al procesar el archivo XML: ' + error.message, 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function parseXML(xmlString) {
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(xmlString, "text/xml");
+
+            // Verificar si hay errores de parseo
+            const parseError = xmlDoc.querySelector("parsererror");
+            if (parseError) {
+                throw new Error("Error al parsear el XML");
+            }
+
+            // Extraer datos del XML
+            parsedData = {
+                // Información básica
+                serie: getXMLValue(xmlDoc, 'cbc\\:ID, ID') || 'N/A',
+                fecha: getXMLValue(xmlDoc, 'cbc\\:IssueDate, IssueDate') || 'N/A',
+                hora: getXMLValue(xmlDoc, 'cbc\\:IssueTime, IssueTime') || 'N/A',
+                
+                // Proveedor
+                proveedorRuc: getXMLValue(xmlDoc, 'cac\\:AccountingSupplierParty cbc\\:ID, AccountingSupplierParty ID') || 'N/A',
+                proveedorNombre: getXMLValue(xmlDoc, 'cac\\:AccountingSupplierParty cbc\\:RegistrationName, AccountingSupplierParty RegistrationName') || 'N/A',
+                proveedorDireccion: getXMLValue(xmlDoc, 'cac\\:AccountingSupplierParty cbc\\:Line, AccountingSupplierParty Line') || 'N/A',
+                
+                // Cliente
+                clienteDoc: getXMLValue(xmlDoc, 'cac\\:AccountingCustomerParty cbc\\:ID, AccountingCustomerParty ID') || 'N/A',
+                clienteNombre: getXMLValue(xmlDoc, 'cac\\:AccountingCustomerParty cbc\\:RegistrationName, AccountingCustomerParty RegistrationName') || 'N/A',
+                
+                // Montos
+                subtotal: getXMLValue(xmlDoc, 'cbc\\:LineExtensionAmount, LineExtensionAmount') || '0.00',
+                igv: getXMLValue(xmlDoc, 'cac\\:TaxTotal cbc\\:TaxAmount, TaxTotal TaxAmount') || '0.00',
+                total: getXMLValue(xmlDoc, 'cbc\\:PayableAmount, PayableAmount') || '0.00',
+                moneda: getXMLValue(xmlDoc, 'cbc\\:DocumentCurrencyCode, DocumentCurrencyCode') || 'PEN',
+                
+                // Items
+                items: parseItems(xmlDoc)
+            };
+
+            displayTicketPreview();
+        }
+
+        function getXMLValue(xmlDoc, selector) {
+            try {
+                // Intentar con diferentes selectores
+                const selectors = selector.split(', ');
+                for (let sel of selectors) {
+                    const element = xmlDoc.querySelector(sel);
+                    if (element && element.textContent.trim()) {
+                        return element.textContent.trim();
+                    }
+                }
+                return null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function parseItems(xmlDoc) {
+            const items = [];
+            const invoiceLines = xmlDoc.querySelectorAll('cac\\:InvoiceLine, InvoiceLine');
+            
+            invoiceLines.forEach(line => {
+                const item = {
+                    descripcion: getXMLValue(line, 'cbc\\:Description, Description') || 'Producto',
+                    cantidad: getXMLValue(line, 'cbc\\:InvoicedQuantity, InvoicedQuantity') || '1',
+                    precio: getXMLValue(line, 'cbc\\:PriceAmount, PriceAmount') || '0.00',
+                    total: getXMLValue(line, 'cbc\\:LineExtensionAmount, LineExtensionAmount') || '0.00'
+                };
+                items.push(item);
+            });
+            
+            return items;
+        }
+
+        function displayTicketPreview() {
+            if (!parsedData) return;
+
+            const preview = document.getElementById('ticketPreview');
+            const fecha = new Date(parsedData.fecha).toLocaleDateString('es-PE');
+            const hora = parsedData.hora.split('.')[0]; // Remover la parte de timezone
+
+            let itemsHtml = '';
+            parsedData.items.forEach(item => {
+                itemsHtml += `
+                    <div class="ticket-item">
+                        <div style="flex: 1;">
+                            <div>${item.descripcion}</div>
+                            <div>${item.cantidad} x S/ ${parseFloat(item.precio).toFixed(2)}</div>
+                        </div>
+                        <div>S/ ${parseFloat(item.total).toFixed(2)}</div>
+                    </div>
+                `;
+            });
+
+            preview.innerHTML = `
+                <div class="ticket-header">
+                    <div><strong>${parsedData.proveedorNombre}</strong></div>
+                    <div>RUC: ${parsedData.proveedorRuc}</div>
+                    <div style="font-size: 10px; margin-top: 5px;">${parsedData.proveedorDireccion}</div>
+                    <div style="margin-top: 10px;">BOLETA ELECTRÓNICA</div>
+                    <div>${parsedData.serie}</div>
+                    <div>${fecha} ${hora}</div>
+                </div>
+                
+                <div style="margin: 10px 0;">
+                    <div><strong>CLIENTE:</strong></div>
+                    <div>${parsedData.clienteNombre}</div>
+                    <div>DNI: ${parsedData.clienteDoc}</div>
+                </div>
+
+                <div style="text-align: center; margin: 10px 0;">
+                    <strong>DETALLE</strong>
+                </div>
+
+                ${itemsHtml}
+
+                <div class="ticket-total">
+                    <div class="ticket-item">
+                        <span>SUB TOTAL:</span>
+                        <span>S/ ${parseFloat(parsedData.subtotal).toFixed(2)}</span>
+                    </div>
+                    <div class="ticket-item">
+                        <span>IGV (18%):</span>
+                        <span>S/ ${parseFloat(parsedData.igv).toFixed(2)}</span>
+                    </div>
+                    <div class="ticket-item" style="border-top: 1px solid #000; font-size: 14px;">
+                        <span><strong>TOTAL:</strong></span>
+                        <span><strong>S/ ${parseFloat(parsedData.total).toFixed(2)}</strong></span>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 15px; font-size: 10px;">
+                    <div>Gracias por su compra</div>
+                    <div style="margin-top: 5px;">Este documento es una representación</div>
+                    <div>impresa de la Boleta Electrónica</div>
+                </div>
+            `;
+
+            document.getElementById('previewSection').style.display = 'block';
+        }
+
+        function generatePDF() {
+            if (!parsedData) {
+                showStatus('No hay datos para generar el PDF.', 'error');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            
+            // Configurar PDF para 80mm de ancho (aproximadamente 226 puntos)
+            const pdf = new jsPDF({
+                orientation: 'portrait',
+                unit: 'pt',
+                format: [226, 600] // Ancho fijo, alto inicial más grande
+            });
+
+            let yPosition = 20;
+            const lineHeight = 12;
+            const margin = 10;
+            const pageWidth = 226;
+
+            // Función auxiliar para agregar texto centrado
+            function addCenteredText(text, y, size = 10) {
+                pdf.setFontSize(size);
+                const textWidth = pdf.getTextWidth(text);
+                const x = (pageWidth - textWidth) / 2;
+                pdf.text(text, x, y);
+                return y + lineHeight;
+            }
+
+            // Función auxiliar para agregar texto justificado
+            function addJustifiedText(leftText, rightText, y, size = 10) {
+                pdf.setFontSize(size);
+                pdf.text(leftText, margin, y);
+                const rightTextWidth = pdf.getTextWidth(rightText);
+                pdf.text(rightText, pageWidth - margin - rightTextWidth, y);
+                return y + lineHeight;
+            }
+
+            // Función para dividir texto largo
+            function splitText(text, maxWidth) {
+                const words = text.split(' ');
+                const lines = [];
+                let currentLine = '';
+
+                words.forEach(word => {
+                    const testLine = currentLine + (currentLine ? ' ' : '') + word;
+                    if (pdf.getTextWidth(testLine) <= maxWidth) {
+                        currentLine = testLine;
+                    } else {
+                        if (currentLine) lines.push(currentLine);
+                        currentLine = word;
+                    }
+                });
+                if (currentLine) lines.push(currentLine);
+                return lines;
+            }
+
+            try {
+                // Encabezado
+                pdf.setFont('helvetica', 'bold');
+                yPosition = addCenteredText(parsedData.proveedorNombre, yPosition, 12);
+                pdf.setFont('helvetica', 'normal');
+                yPosition = addCenteredText(`RUC: ${parsedData.proveedorRuc}`, yPosition, 10);
+                
+                // Dirección (puede ser larga, dividirla)
+                const direccionLines = splitText(parsedData.proveedorDireccion, pageWidth - 2 * margin);
+                direccionLines.forEach(line => {
+                    yPosition = addCenteredText(line, yPosition, 8);
+                });
+
+                yPosition += 10;
+
+                // Línea separadora
+                pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+                yPosition += 15;
+
+                pdf.setFont('helvetica', 'bold');
+                yPosition = addCenteredText('BOLETA ELECTRÓNICA', yPosition, 11);
+                yPosition = addCenteredText(parsedData.serie, yPosition, 11);
+                pdf.setFont('helvetica', 'normal');
+                
+                const fecha = new Date(parsedData.fecha).toLocaleDateString('es-PE');
+                const hora = parsedData.hora.split('.')[0];
+                yPosition = addCenteredText(`${fecha} ${hora}`, yPosition, 10);
+
+                yPosition += 15;
+
+                // Información del cliente
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('CLIENTE:', margin, yPosition);
+                yPosition += lineHeight;
+                pdf.setFont('helvetica', 'normal');
+                
+                const clienteLines = splitText(parsedData.clienteNombre, pageWidth - 2 * margin);
+                clienteLines.forEach(line => {
+                    pdf.text(line, margin, yPosition);
+                    yPosition += lineHeight;
+                });
+                pdf.text(`DNI: ${parsedData.clienteDoc}`, margin, yPosition);
+                yPosition += lineHeight + 10;
+
+                // Línea separadora
+                pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+                yPosition += 15;
+
+                // Detalle de productos
+                pdf.setFont('helvetica', 'bold');
+                yPosition = addCenteredText('DETALLE', yPosition, 11);
+                yPosition += 5;
+                pdf.setFont('helvetica', 'normal');
+
+                parsedData.items.forEach(item => {
+                    // Descripción del producto
+                    const descripcionLines = splitText(item.descripcion, pageWidth - 2 * margin);
+                    descripcionLines.forEach(line => {
+                        pdf.text(line, margin, yPosition);
+                        yPosition += lineHeight;
+                    });
+                    
+                    // Cantidad x precio = total
+                    const detalleLinea = `${item.cantidad} x S/ ${parseFloat(item.precio).toFixed(2)}`;
+                    const totalItem = `S/ ${parseFloat(item.total).toFixed(2)}`;
+                    yPosition = addJustifiedText(detalleLinea, totalItem, yPosition, 10);
+                    yPosition += 5;
+                });
+
+                yPosition += 10;
+
+                // Línea separadora para totales
+                pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+                yPosition += 15;
+
+                // Totales
+                yPosition = addJustifiedText('SUB TOTAL:', `S/ ${parseFloat(parsedData.subtotal).toFixed(2)}`, yPosition);
+                yPosition = addJustifiedText('IGV (18%):', `S/ ${parseFloat(parsedData.igv).toFixed(2)}`, yPosition);
+                
+                // Línea para el total
+                pdf.line(margin, yPosition, pageWidth - margin, yPosition);
+                yPosition += 10;
+                
+                pdf.setFont('helvetica', 'bold');
+                yPosition = addJustifiedText('TOTAL:', `S/ ${parseFloat(parsedData.total).toFixed(2)}`, yPosition, 12);
+
+                yPosition += 20;
+
+                // Mensaje final
+                pdf.setFont('helvetica', 'normal');
+                yPosition += 10; // Más espacio antes del mensaje final
+                yPosition = addCenteredText('Gracias por su compra', yPosition, 10);
+                yPosition = addCenteredText('Este documento es una representación', yPosition, 8);
+                yPosition = addCenteredText('impresa de la Boleta Electrónica', yPosition, 8);
+
+                // Ajustar altura del PDF con margen extra
+                const finalHeight = yPosition + 40; // Más margen al final
+                
+                // Crear nuevo PDF con la altura correcta
+                const finalPdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'pt',
+                    format: [226, finalHeight]
+                });
+
+                // Copiar todo el contenido al nuevo PDF
+                const pageData = pdf.internal.pages[1];
+                finalPdf.internal.pages[1] = pageData;
+                finalPdf.internal.pageSize.height = finalHeight;
+
+                // Descargar PDF
+                finalPdf.save(`Boleta_${parsedData.serie}_${new Date().getTime()}.pdf`);
+                showStatus('PDF generado exitosamente.', 'success');
+
+            } catch (error) {
+                showStatus('Error al generar el PDF: ' + error.message, 'error');
+            }
+        }
+
+        function printTicket() {
+            if (!parsedData) {
+                showStatus('No hay datos para imprimir.', 'error');
+                return;
+            }
+
+            const printWindow = window.open('', '_blank');
+            const ticketContent = document.getElementById('ticketPreview').innerHTML;
+            
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Imprimir Ticket</title>
+                    <style>
+                        @media print {
+                            body { 
+                                font-family: 'Courier New', monospace;
+                                font-size: 12px;
+                                line-height: 1.4;
+                                width: 80mm;
+                                margin: 0;
+                                padding: 5mm;
+                            }
+                            .ticket-item {
+                                display: flex;
+                                justify-content: space-between;
+                                margin: 5px 0;
+                                border-bottom: 1px dotted #ccc;
+                                padding-bottom: 2px;
+                            }
+                            .ticket-header {
+                                text-align: center;
+                                border-bottom: 2px solid #000;
+                                padding-bottom: 10px;
+                                margin-bottom: 15px;
+                            }
+                            .ticket-total {
+                                border-top: 2px solid #000;
+                                padding-top: 10px;
+                                margin-top: 15px;
+                                font-weight: bold;
+                            }
+                        }
+                    </style>
+                </head>
+                <body>
+                    ${ticketContent}
+                </body>
+                </html>
+            `);
+            
+            printWindow.document.close();
+            printWindow.print();
+            showStatus('Enviado a imprimir.', 'success');
+        }
+
+        function resetApp() {
+            xmlData = null;
+            parsedData = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('statusMessage').innerHTML = '';
+            showStatus('Aplicación reiniciada. Puedes cargar un nuevo archivo.', 'success');
+        }
+    </script>
+</body>
+</html>
